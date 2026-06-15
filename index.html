@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rotas do Comércio - Século XV | Edição Aprimorada</title>
+    <style>
+        :root {
+            --bg-color: #0a1a1f;
+            --ui-bg: #1e2a2e;
+            --ui-border: #d4af37;
+            --text-color: #f5e7d9;
+            --gold: #d4af37;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            padding: 15px;
+            background: linear-gradient(145deg, #0a1a1f 0%, #030c0f 100%);
+            color: var(--text-color);
+            font-family: 'Courier New', 'Segoe UI', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            /* 100dvh garante que barras de navegação mobile não cubram o conteúdo */
+            min-height: 100dvh; 
+            overflow: hidden;
+            touch-action: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 720px;
+            aspect-ratio: 4/3;
+            background: #000;
+            border-radius: 20px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5), inset 0 1px 3px rgba(255,255,255,0.1);
+            border: 2px solid var(--gold);
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: crisp-edges;
+            image-rendering: pixelated;
+        }
+        /* HUD elegante - com z-index maior para ficar sobre a loja */
+        #hud {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            font-size: 18px;
+            text-shadow: 2px 2px 2px rgba(0,0,0,0.7);
+            pointer-events: none;
+            z-index: 30;
+            gap: 16px;
+        }
+        .hud-panel {
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            padding: 6px 16px;
+            border-radius: 60px;
+            border-left: 3px solid var(--gold);
+            font-family: monospace;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            font-size: 1.1rem;
+        }
+        .hud-panel span {
+            color: var(--gold);
+            font-weight: bold;
+        }
+        
+        /* Telas modernizadas */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(6px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+            font-family: 'Courier New', monospace;
+            border-radius: 0;
+        }
+        .screen h1 { 
+            margin: 0 0 20px; 
+            font-size: 28px; 
+            background: linear-gradient(135deg, #ffd966, #e6b422);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            letter-spacing: 2px;
+        }
+        .screen p { font-size: 18px; margin-bottom: 25px; line-height: 1.5; text-shadow: 1px 1px 0 #000; max-width: 80%; }
+        .btn {
+            background: linear-gradient(to bottom, #2c3e2f, #1a2a1c);
+            color: var(--gold);
+            border: 1px solid var(--gold);
+            padding: 12px 28px;
+            font-family: inherit;
+            font-size: 20px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-weight: bold;
+            border-radius: 40px;
+            transition: all 0.2s ease;
+            box-shadow: 0 5px 0 #0a0f0a;
+        }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #0a0f0a; background: #3e5a3a; }
+        
+        /* Loja refinada */
+        #shop-screen {
+            background: rgba(20, 12, 4, 0.95);
+            backdrop-filter: blur(8px);
+            border: 3px solid #b97f44;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.5), 0 0 20px rgba(210,150,40,0.3);
+        }
+        #shop-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 14px;
+            width: 90%;
+            max-height: 60%;
+            overflow-y: auto;
+            padding: 12px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 28px;
+            margin-bottom: 15px;
+        }
+        .spice-item {
+            background: linear-gradient(145deg, #5c3a1e, #3e2612);
+            border: 2px solid #dba042;
+            border-radius: 24px;
+            padding: 12px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 8px 12px rgba(0,0,0,0.3);
+            transition: 0.1s linear;
+        }
+        .spice-color { 
+            width: 46px; 
+            height: 46px; 
+            border-radius: 50%; 
+            border: 2px solid gold;
+            margin-bottom: 8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+        }
+        .spice-item strong { font-size: 1rem; margin: 4px 0; text-align: center; }
+        .spice-item span { font-size: 0.85rem; margin: 2px 0; }
+        .spice-item button { 
+            margin-top: 10px; 
+            padding: 6px 14px; 
+            font-size: 14px; 
+            font-weight: bold;
+            background: #2c2b1f;
+            border: 1px solid #e4b363;
+            border-radius: 40px;
+            color: #ffeaac;
+            cursor: pointer;
+            width: 90%;
+        }
+        .spice-item button:active { background: #7a5a2a;}
+        .spice-item button:disabled { background: #3a3a2a; color: #8a8a6a; border-color: #6a5a3a; cursor: not-allowed;}
+
+        /* D-pad reorganizado visualmente */
+        #dpad {
+            margin-top: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            touch-action: none;
+            filter: drop-shadow(0 8px 12px rgba(0,0,0,0.4));
+        }
+        .dpad-row {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 5px 0;
+        }
+        .dpad-btn {
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle at 30% 20%, #4f5b62, #1e2a2e);
+            border-radius: 30px;
+            border: 1px solid #c0a86a;
+            color: #ffecb3;
+            font-size: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            cursor: pointer;
+            transition: 0.05s linear;
+            box-shadow: 0 6px 0 #0f1215;
+            font-weight: bold;
+        }
+        .dpad-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #0f1215; background: #2e444b;}
+
+        @media (min-width: 768px) {
+            #dpad { display: none; }
+        }
+        .key-hint {
+            margin-top: 15px;
+            font-size: 14px;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 12px;
+            border-radius: 20px;
+            color: #d4af37;
+            font-family: monospace;
+        }
+        @media (max-width: 767px) {
+            .key-hint { display: none; }
+        }
+        
+        ::-webkit-scrollbar { width: 6px; background: #2e241a; border-radius: 10px;}
+        ::-webkit-scrollbar-thumb { background: #dba042; border-radius: 10px;}
+
+        /* ================= AJUSTES DE RESPONSIVIDADE (MOBILE) ================= */
+        @media (max-width: 600px) {
+            #game-container {
+                border-radius: 12px;
+            }
+            .hud-panel {
+                font-size: 0.85rem;
+                padding: 4px 10px;
+                gap: 5px;
+            }
+            
+            /* Ajustes focados para reduzir os textos e botões das telas informativas */
+            .screen {
+                padding: 12px;
+            }
+            .screen h1 {
+                font-size: clamp(15px, 4.8vw, 20px);
+                margin-bottom: 8px;
+                letter-spacing: 1px;
+            }
+            .screen p {
+                font-size: clamp(11px, 3.4vw, 13.5px);
+                margin-bottom: 12px;
+                line-height: 1.35;
+                max-width: 95%; /* Expande o texto horizontalmente para ocupar menos linhas verticais */
+            }
+            .btn {
+                padding: 8px 22px;
+                font-size: clamp(12px, 3.8vw, 14.5px);
+                box-shadow: 0 3px 0 #0a0f0a;
+            }
+            .btn:active { 
+                transform: translateY(1px); 
+                box-shadow: 0 1px 0 #0a0f0a; 
+            }
+            
+            #shop-grid {
+                grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+                gap: 8px;
+                padding: 8px;
+            }
+            .spice-item {
+                font-size: 12px;
+                padding: 8px 4px;
+                border-radius: 16px;
+            }
+            .spice-color {
+                width: 34px;
+                height: 34px;
+            }
+            .spice-item button {
+                font-size: 12px;
+                padding: 5px 10px;
+            }
+            .dpad-btn {
+                width: 55px;
+                height: 55px;
+                font-size: 24px;
+                border-radius: 20px;
+            }
+        }
+
+        /* Ajuste extremo para telas muito pequenas (ex: iPhone SE, Galaxy Fold dobrado) */
+        @media (max-width: 380px) {
+            #game-container {
+                max-height: 45vh; 
+            }
+            .dpad-btn {
+                width: 50px;
+                height: 50px;
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="hud">
+        <div class="hud-panel">💰 OURO: <span id="ui-money">500</span></div>
+        <div class="hud-panel">📦 CARGA: <span id="ui-sat">0</span>/100</div>
+    </div>
+
+    <canvas id="gameCanvas" width="720" height="540"></canvas>
+
+    <div id="start-screen" class="screen" style="display: flex;">
+        <h1>⚓ AS GRANDES NAVEGAÇÕES</h1>
+        <p>Navegue da Europa até as Índias, contornando a África.<br>Evite os continentes! Compre especiarias raras e retorne à pátria.<br><span style="color:#e6b422;">✦ Use WASD ou as setas do teclado ✦</span></p>
+        <button class="btn" onclick="startGame()">⚡ ZARPAR ⚡</button>
+    </div>
+
+    <div id="msg-screen" class="screen">
+        <h1 id="msg-title">Título</h1>
+        <p id="msg-text">Texto</p>
+        <button class="btn" id="msg-btn" onclick="closeMessage()">Continuar</button>
+    </div>
+
+    <div id="shop-screen" class="screen">
+        <h1>🏺 MERCADO DAS ÍNDIAS 🏺</h1>
+        <div id="shop-grid"></div>
+        <button class="btn" style="margin-top:10px; background:#5e2a1c;" onclick="exitShop()">⛵ Voltar ao Navio ⛵</button>
+    </div>
+</div>
+
+<div id="dpad">
+    <div class="dpad-row">
+        <div id="btn-up" class="dpad-btn">▲</div>
+    </div>
+    <div class="dpad-row">
+        <div id="btn-left" class="dpad-btn">◄</div>
+        <div id="btn-down" class="dpad-btn">▼</div>
+        <div id="btn-right" class="dpad-btn">►</div>
+    </div>
+</div>
+<div class="key-hint">🎮 Teclado: W A S D  ou  ↑ ↓ ← →</div>
+
+<script>
+    // ================== CANVAS E CONFIGURAÇÕES ==================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const WIDTH = canvas.width = 720;
+    const HEIGHT = canvas.height = 540;
+
+    // Estados
+    const STATES = {
+        START:0, MAP_OUTWARD:1, PORT_ARRIVE:2, PORT_DEPART:3, SHOP:4, MAP_RETURN:5, GAME_OVER:6, VICTORY:7, MESSAGE:8
+    };
+    let currentState = STATES.START;
+    let nextState = null;
+
+    let money = 500;
+    let satisfaction = 0;
+    let totalSpicesBought = 0;
+    
+    // Controle de teclas com mapa completo (WASD + setas)
+    const keys = { 
+        up: false, down: false, left: false, right: false 
+    };
+
+    const uiMoney = document.getElementById('ui-money');
+    const uiSat = document.getElementById('ui-sat');
+
+    // Mapa refinado (tamanho tile 22.5px) - blocos lisos
+    const TILE_SIZE = 23;
+    const mapLayout = [
+        "00000000111111111111333333333333",
+        "00000001111111111111133333333333",
+        "00000001111111110001033333333333",
+        "00000001111101113333033333333333",
+        "00000000011001010333333333333333",
+        "00000000022200000003333333333333",
+        "00000002222220022033333333333333",
+        "00000022222222222333303333333333",
+        "00000022222222222233330333333333",
+        "00000022222222222233300000333333",
+        "00000022222222222222000000000333",
+        "00000002222222222220000000000033",
+        "00000000002222222220000000000033",
+        "00000000002222222000000000000003",
+        "00000000002222222000000000000000",
+        "00000000002222222000000000000000",
+        "00000000000222220000000000000000",
+        "00000000000222200200000000000000",
+        "00000000000022200200000000000000",
+        "00000000000022000000000000000000",
+        "00000000000000000000000000000000",
+        "00000000000000000000000000000000",
+        "00000000000000000000000000000000",
+        "00000000000000000000000000000000"
+    ];
+
+    // Especiarias
+    const spices = [
+        { id:0, name:"Pimenta Negra", color:"#2b2118", price:50, limit:10, bought:0, sat:5 },
+        { id:1, name:"Canela", color:"#c67b3d", price:65, limit:10, bought:0, sat:10 },
+        { id:2, name:"Cravo", color:"#4e2b1a", price:70, limit:5, bought:0, sat:12 },
+        { id:3, name:"Noz-moscada", color:"#e0b98c", price:80, limit:5, bought:0, sat:12 },
+        { id:4, name:"Gengibre", color:"#ebc090", price:100, limit:2, bought:0, sat:15 },
+        { id:5, name:"Açafrão", color:"#e67e22", price:150, limit:2, bought:0, sat:22 },
+        { id:6, name:"Cardamomo", color:"#6f8c5a", price:125, limit:2, bought:0, sat:20 }
+    ];
+
+    // Velocidades aumentadas para fluidez (antes 2.8 -> 4.2)
+    const boat = { x:0, y:0, w:16, h:16, speed: 4.2 };
+    const player = { x:50, y:460, w:18, h:32, speed: 4.5 };
+
+    // ANIMAÇÃO (ondas apenas)
+    let waveOffset = 0;
+    let seaGulls = [{x:120, y:80, speed:0.5}, {x:500, y:140, speed:0.7}];
+
+    // ================== FUNÇÕES AUX ==================
+    function updateUI() {
+        uiMoney.innerText = Math.floor(money);
+        uiSat.innerText = Math.min(satisfaction,100);
+    }
+
+    function showMessage(title, text, btnText, nextSt) {
+        currentState = STATES.MESSAGE;
+        nextState = nextSt;
+        document.getElementById('msg-title').innerHTML = title;
+        document.getElementById('msg-text').innerHTML = text;
+        document.getElementById('msg-btn').innerText = btnText;
+        document.getElementById('msg-screen').style.display = 'flex';
+        // Reset das teclas para evitar movimento residual
+        keys.up = keys.down = keys.left = keys.right = false;
+    }
+
+    function closeMessage() {
+        document.getElementById('msg-screen').style.display = 'none';
+        currentState = nextState;
+        if (currentState === STATES.PORT_ARRIVE || currentState === STATES.PORT_DEPART) setupPortPhase();
+        else if (currentState === STATES.MAP_RETURN) { boat.x = 22 * TILE_SIZE; boat.y = 10 * TILE_SIZE; }
+        else if (currentState === STATES.START) document.getElementById('start-screen').style.display = 'flex';
+        keys.up = keys.down = keys.left = keys.right = false; // garante reset
+    }
+
+    function setupPortPhase() { 
+        // posicionamento do jogador (já configurado nas variáveis)
+    }
+
+    function checkMapCollision() {
+        const corners = [
+            {x: boat.x, y: boat.y}, {x: boat.x + boat.w, y: boat.y},
+            {x: boat.x, y: boat.y + boat.h}, {x: boat.x + boat.w, y: boat.y + boat.h}
+        ];
+        let touchedEurope=false, touchedIndia=false, touchedAfrica=false;
+        for (let c of corners) {
+            let cx = Math.floor(c.x / TILE_SIZE);
+            let cy = Math.floor(c.y / TILE_SIZE);
+            if (cy>=0 && cy<mapLayout.length && cx>=0 && cx<mapLayout[0].length) {
+                let tile = mapLayout[cy][cx];
+                if (tile === '1') touchedEurope=true;
+                if (tile === '2') touchedAfrica=true;
+                if (tile === '3') touchedIndia=true;
+            } else return 'OUT';
+        }
+        if (currentState === STATES.MAP_OUTWARD) {
+            if (touchedAfrica || touchedEurope) return 'CRASH';
+            if (touchedIndia) return 'INDIA';
+        } else if (currentState === STATES.MAP_RETURN) {
+            if (touchedAfrica || touchedIndia) return 'CRASH';
+            if (touchedEurope) return 'EUROPE';
+        }
+        return 'SAFE';
+    }
+
+    function updateMap() {
+        let moveX = 0, moveY = 0;
+        if (keys.up) moveY -= boat.speed;
+        if (keys.down) moveY += boat.speed;
+        if (keys.left) moveX -= boat.speed;
+        if (keys.right) moveX += boat.speed;
+        
+        // Aplica movimento (diagonal suave)
+        if (moveX !== 0 || moveY !== 0) {
+            boat.x += moveX;
+            boat.y += moveY;
+        }
+        
+        let status = checkMapCollision();
+        if (status === 'CRASH' || status === 'OUT') showMessage("⚓ NAUFRÁGIO ⚓", "Os recifes e costões destruíram sua caravela. Tente outra rota!", "Recomeçar", STATES.START);
+        else if (status === 'INDIA') showMessage("✨ TERRA DAS ESPECIARIAS ✨", "Você alcançou Calecute! Venda seus produtos e compre tesouros.", "Desembarcar", STATES.PORT_ARRIVE);
+        else if (status === 'EUROPE') endGame();
+    }
+
+    function updatePort() {
+        let moveX = 0;
+        if (keys.left) moveX -= player.speed;
+        if (keys.right) moveX += player.speed;
+        player.x += moveX;
+        player.x = Math.min(Math.max(player.x, 10), WIDTH - player.w - 10);
+        
+        if (currentState === STATES.PORT_ARRIVE && player.x > 580) openShop();
+        else if (currentState === STATES.PORT_DEPART && player.x < 45) {
+            if(satisfaction > 0) showMessage("⛵ REGRESSO À PÁTRIA ⛵", "Levamos as especiarias a bordo! Rumo à Europa com ventos favoráveis.", "Zarpar", STATES.MAP_RETURN);
+            else showMessage("Sem carga!", "Você não comprou nenhum tempero. A viagem será um fracasso...", "Zarpar mesmo assim", STATES.MAP_RETURN);
+        }
+    }
+
+    function openShop() { 
+        currentState = STATES.SHOP; 
+        document.getElementById('shop-screen').style.display = 'flex'; 
+        renderShop(); 
+        keys.up = keys.down = keys.left = keys.right = false; // trava movimento durante loja
+    }
+    
+    function exitShop() { 
+        document.getElementById('shop-screen').style.display = 'none'; 
+        currentState = STATES.PORT_DEPART; 
+        keys.up = keys.down = keys.left = keys.right = false; 
+    }
+
+    function renderShop() {
+        const grid = document.getElementById('shop-grid');
+        grid.innerHTML = '';
+        spices.forEach(spice => {
+            const canBuy = money >= spice.price && spice.bought < spice.limit && satisfaction < 100;
+            const div = document.createElement('div'); div.className = 'spice-item';
+            div.innerHTML = `
+                <div class="spice-color" style="background: radial-gradient(circle at 35% 35%, ${spice.color}, ${spice.color}aa); box-shadow: 0 0 6px gold;"></div>
+                <strong>${spice.name}</strong>
+                <span>💰 ${spice.price}</span>
+                <span>📦 ${spice.limit - spice.bought} rest.</span>
+                <span>➕ ${spice.sat} carga</span>
+                <button ${canBuy ? '' : 'disabled'} onclick="buySpice(${spice.id})">🛒 Comprar</button>
+            `;
+            grid.appendChild(div);
+        });
+    }
+
+    window.buySpice = function(id) {
+        const spice = spices[id];
+        if (money >= spice.price && spice.bought < spice.limit && satisfaction < 100) {
+            money -= spice.price;
+            satisfaction = Math.min(satisfaction + spice.sat, 100);
+            spice.bought++;
+            totalSpicesBought++;
+            updateUI();
+            renderShop();
+        }
+    }
+
+    function endGame() {
+        let title="", desc="";
+        if (satisfaction >= 70 && totalSpicesBought >= 5) title = "🏆 VITÓRIA GLORIOSA 🏆", desc = "Sua frota retornou repleta de especiarias raras. O Rei vos condecora com o título de Almirante das Índias.";
+        else if (satisfaction < 30 || totalSpicesBought < 3) title = "🌩️ FRACASSO COMERCIAL 🌩️", desc = "Os cofres da coroa não se encheram. Viagem inglória e prejuízos.";
+        else title = "📜 VIAGEM RAZOÁVEL 📜", desc = "Cumpriu a rota, mas poderia ter ousado mais. Traz lucro modesto.";
+        desc += `\n\n💰 Ouro: ${Math.floor(money)} | 🧂 Temperos: ${totalSpicesBought} | 📦 Carga final: ${satisfaction}/100`;
+        showMessage(title, desc, "⚓ JOGAR NOVAMENTE", STATES.START);
+    }
+
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        money = 500; satisfaction = 0; totalSpicesBought = 0;
+        spices.forEach(s => s.bought = 0);
+        updateUI();
+        boat.x = 6 * TILE_SIZE; 
+        boat.y = 3 * TILE_SIZE;
+        player.x = 50; // reset posição
+        currentState = STATES.MAP_OUTWARD;
+        keys.up = keys.down = keys.left = keys.right = false;
+    }
+
+    // ================== GRÁFICOS: MAPA LISO ==================
+    function drawSeaWaves() {
+        let grad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+        grad.addColorStop(0, '#19abff');
+        grad.addColorStop(1, '#097edb');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        for (let i = 0; i < 120; i++) {
+            ctx.beginPath();
+            let x = (i * 28 + waveOffset) % WIDTH;
+            let y = HEIGHT/2 + Math.sin(i * 0.25 + waveOffset * 0.02) * 10;
+            ctx.moveTo(x, y);
+            ctx.quadraticCurveTo(x+12, y+3, x+24, y);
+            ctx.strokeStyle = 'rgba(255,255,240,0.2)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+        }
+        waveOffset = (waveOffset + 1.0) % 360;
+    }
+
+    function drawContinents() {
+        for (let y = 0; y < mapLayout.length; y++) {
+            for (let x = 0; x < mapLayout[y].length; x++) {
+                let tile = mapLayout[y][x];
+                let px = x * TILE_SIZE, py = y * TILE_SIZE;
+                if (tile === '1') {
+                    ctx.fillStyle = '#21c904';
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                } else if (tile === '2') {
+                    ctx.fillStyle = '#e0b31d';
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                } else if (tile === '3') {
+                    ctx.fillStyle = '#e67e07';
+                    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                }
+            }
+        }
+    }
+
+    function drawDetailedBoat() {
+        let x = boat.x, y = boat.y;
+        ctx.shadowBlur = 4;
+        ctx.shadowColor = "rgba(0,0,0,0.4)";
+        ctx.fillStyle = '#7a4a2a';
+        ctx.beginPath();
+        ctx.roundRect(x, y+4, boat.w, boat.h-4, 6);
+        ctx.fill();
+        ctx.fillStyle = '#c68c5a';
+        ctx.beginPath();
+        ctx.roundRect(x+2, y+6, boat.w-4, boat.h-8, 4);
+        ctx.fill();
+        ctx.fillStyle = '#3a1e0a';
+        ctx.fillRect(x+6, y-12, 4, 20);
+        ctx.fillStyle = '#f5e6c0';
+        ctx.beginPath();
+        ctx.moveTo(x+4, y-12);
+        ctx.lineTo(x+16, y-12);
+        ctx.lineTo(x+20, y+4);
+        ctx.lineTo(x+2, y+4);
+        ctx.fill();
+        ctx.fillStyle = '#d4a56a';
+        ctx.fillRect(x+7, y-6, 6, 8);
+        let flagWave = Math.sin(Date.now() * 0.008) * 3;
+        ctx.fillStyle = '#b52e2e';
+        ctx.beginPath();
+        ctx.moveTo(x+12, y-11);
+        ctx.lineTo(x+12+flagWave, y-16);
+        ctx.lineTo(x+12+flagWave+6, y-13);
+        ctx.fill();
+        ctx.fillStyle = '#e8bc7a';
+        ctx.fillRect(x+12, y+2, 3, 6);
+        ctx.shadowBlur = 0;
+    }
+
+    function drawBirdsOnly() {
+        for (let g of seaGulls) {
+            ctx.fillStyle = '#2a3a2a';
+            ctx.beginPath();
+            ctx.moveTo(g.x, g.y); 
+            ctx.lineTo(g.x-12, g.y+6); 
+            ctx.lineTo(g.x-4, g.y+2); 
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(g.x, g.y); 
+            ctx.lineTo(g.x+12, g.y+6); 
+            ctx.lineTo(g.x+4, g.y+2); 
+            ctx.fill();
+            g.x += g.speed;
+            if(g.x > WIDTH+30) g.x = -40;
+        }
+    }
+
+    function drawMapFull() {
+        drawSeaWaves();
+        drawContinents();
+        drawDetailedBoat();
+        drawBirdsOnly();
+    }
+
+    // ================== TELA DO PORTO (CORES VIBRANTES) ==================
+    function drawPortScenery() {
+        let gradSky = ctx.createLinearGradient(0,0,0,300);
+        gradSky.addColorStop(0, '#4adbff');
+        gradSky.addColorStop(1, '#05b1e6');
+        ctx.fillStyle = gradSky;
+        ctx.fillRect(0,0,WIDTH,360);
+        ctx.fillStyle = '#2e1700';
+        ctx.shadowBlur = 12;
+        ctx.arc(640, 80, 42, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#ffb347';
+        ctx.arc(645, 85, 32, 0, Math.PI*2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#028df7';
+        ctx.fillRect(0, 320, WIDTH, HEIGHT-320);
+        ctx.fillStyle = '#f7d9aa';
+        ctx.fillRect(0, 410, WIDTH, 130);
+        for(let i=0;i<30;i++) ctx.fillStyle = '#d9b27a', ctx.fillRect(i*30, 415, 12, 8);
+        ctx.fillStyle = '#6a3e1e';
+        ctx.shadowBlur = 4;
+        ctx.fillRect(15, 380, 90, 48);
+        ctx.fillStyle = '#d9b48b';
+        ctx.fillRect(25, 370, 70, 15);
+        ctx.fillStyle = '#faf0e1';
+        ctx.fillRect(45, 340, 28, 45);
+        
+        ctx.fillStyle = '#c97e3a';
+        ctx.fillRect(530, 270, 160, 180);
+        ctx.fillStyle = '#e6a45e';
+        for(let i=0;i<6;i++) ctx.fillRect(540+i*25, 255, 22, 50);
+        
+        // Fundo marrom escuro para o texto "TEMPEROS"
+        ctx.font = "bold 26px 'Courier New', monospace";
+        const tempText = "✦TEMPEROS✦";
+        const textWidth = ctx.measureText(tempText).width;
+        const boxX = 545;
+        const boxY = 350;
+        const boxWidth = 130;
+        const boxHeight = 60;
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#2a1508';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#dba042';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#FFD966";
+        ctx.shadowBlur = 3;
+        ctx.fillText(tempText, 525, 332);
+        
+        // Jogador
+        ctx.fillStyle = '#fbcf9c';
+        ctx.fillRect(player.x+4, player.y-15, 12, 16);
+        ctx.fillStyle = '#3c280f';
+        ctx.fillRect(player.x+2, player.y-5, 16, 10);
+        ctx.fillStyle = '#b08968';
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+        ctx.fillStyle = '#2f2819';
+        ctx.fillRect(player.x+2, player.y-20, 14, 8);
+        
+        ctx.shadowBlur = 3;
+        ctx.font = "bold 26px monospace";
+        ctx.fillStyle = "#FFF8E7";
+        ctx.shadowColor = "black";
+        if(currentState === STATES.PORT_ARRIVE) {
+            ctx.fillText("LOJA", 580, 200);
+            ctx.fillStyle = "#FFD966";
+            ctx.font = "bold 18px monospace";
+            ctx.fillText("(vá para a direita)", 515, 240);
+        } else {
+            ctx.fillText("NAVIO", 60, 200);
+            ctx.fillStyle = "#FFD966";
+            ctx.font = "bold 20px monospace";
+            ctx.fillText("( vá para a esquerda )", 70, 240);
+        }
+        ctx.font = "italic 18px monospace";
+        ctx.fillStyle = "#2e1701";
+        ctx.fillText("⚓ PORTO DE CALECUTE ⚓", 250, 500);
+        ctx.shadowBlur = 0;
+    }
+
+    // ================== LOOP PRINCIPAL ==================
+    function loop() {
+        if (currentState === STATES.MAP_OUTWARD || currentState === STATES.MAP_RETURN) {
+            updateMap();
+            drawMapFull();
+        } else if (currentState === STATES.PORT_ARRIVE || currentState === STATES.PORT_DEPART) {
+            updatePort();
+            drawPortScenery();
+        } else if (currentState === STATES.START || currentState === STATES.MESSAGE) {
+            ctx.fillStyle = '#08181f';
+            ctx.fillRect(0,0,WIDTH,HEIGHT);
+            if(currentState !== STATES.START) drawMapFull();
+        } else if (currentState === STATES.SHOP) {
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(0,0,WIDTH,HEIGHT);
+        }
+        requestAnimationFrame(loop);
+    }
+
+    // RoundRect helper
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+            if (w < 2 * r) r = w / 2;
+            if (h < 2 * r) r = h / 2;
+            this.moveTo(x+r, y);
+            this.lineTo(x+w-r, y);
+            this.quadraticCurveTo(x+w, y, x+w, y+r);
+            this.lineTo(x+w, y+h-r);
+            this.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+            this.lineTo(x+r, y+h);
+            this.quadraticCurveTo(x, y+h, x, y+h-r);
+            this.lineTo(x, y+r);
+            this.quadraticCurveTo(x, y, x+r, y);
+            return this;
+        };
+    }
+
+    // ================== INPUTS OTIMIZADOS (WASD + SETAS) ==================
+    function handleKeyDown(e) {
+        const code = e.code;
+        // Previne scroll da página e comportamento padrão
+        if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' ||
+            code === 'KeyW' || code === 'KeyS' || code === 'KeyA' || code === 'KeyD') {
+            e.preventDefault();
+        }
+        switch(code) {
+            case 'ArrowUp': case 'KeyW': keys.up = true; break;
+            case 'ArrowDown': case 'KeyS': keys.down = true; break;
+            case 'ArrowLeft': case 'KeyA': keys.left = true; break;
+            case 'ArrowRight': case 'KeyD': keys.right = true; break;
+        }
+    }
+
+    function handleKeyUp(e) {
+        const code = e.code;
+        switch(code) {
+            case 'ArrowUp': case 'KeyW': keys.up = false; break;
+            case 'ArrowDown': case 'KeyS': keys.down = false; break;
+            case 'ArrowLeft': case 'KeyA': keys.left = false; break;
+            case 'ArrowRight': case 'KeyD': keys.right = false; break;
+        }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+
+    // Touch para D-pad (layout em cruz)
+    function setupTouch(id, key) { 
+        const btn = document.getElementById(id); 
+        if (!btn) return;
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[key] = true; });
+        btn.addEventListener('pointerup', () => { keys[key] = false; });
+        btn.addEventListener('pointerleave', () => { keys[key] = false; });
+    }
+    setupTouch('btn-up', 'up');
+    setupTouch('btn-down', 'down');
+    setupTouch('btn-left', 'left');
+    setupTouch('btn-right', 'right');
+
+    loop();
+    // Movimento das gaivotas
+    setInterval(()=>{ if(currentState!==STATES.MAP_OUTWARD && currentState!==STATES.MAP_RETURN) return; seaGulls.forEach(g=>{g.x+=g.speed; if(g.x>WIDTH+40) g.x=-40;});}, 50);
+</script>
+</body>
+</html>
